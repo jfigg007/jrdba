@@ -3,27 +3,22 @@
     # JrDba configuration
     # ---------------------------------------------------------------
 
-    # Instances to scan. AG listeners or any replica work - AGs and their
-    # replicas are discovered automatically. Non-AG instances get the
-    # config-drift and orphaned-user checks only.
-    Instances = @(
-        'SQLDEV01'   # replace with your instances
-        # 'AG1-LISTENER'
-        # 'SQLSTANDALONE01'
-    )
-
-    # Report = read-only, lists what it WOULD change.
-    # Fix    = applies the safe fixes enabled under AutoFix below.
-    # (Can be overridden with -Mode on the command line.)
-    Mode = 'Report'
-
-    # Per-check auto-fix switches (only used in Fix mode).
-    AutoFix = @{
-        LoginSync     = $true    # create logins missing on secondaries (Copy-DbaLogin keeps SID + password hash)
-        AgentJobs     = $true    # copy jobs missing on secondaries, created DISABLED for review
-        OrphanedUsers = $false   # remap SQL users to a same-named SQL login (ALTER USER ... WITH LOGIN)
-        # Config rules are always report-only by design.
+    # Central Management Server. Every server registered in the selected
+    # groups is checked; AGs and replicas are discovered automatically.
+    Cms = @{
+        Server         = 'CMSSERVER01'      # your CMS instance
+        Groups         = @()                # wildcards on the CMS group path, e.g. 'Prod*', 'Prod\AG*'. Empty = all.
+        ExcludeGroups  = @()                # e.g. 'Decom*', 'Vendor*'
+        ExcludeServers = @()                # e.g. 'OLDSQL*'
     }
+
+    # Extra instances not registered in CMS (optional).
+    Instances = @()
+
+    # Checks to fix automatically on EVERY run (e.g. the nightly job).
+    # Leave empty for report-only nights and use -Fix when you want fixes.
+    # Options: 'Logins', 'AgentJobs', 'OrphanedUsers'
+    AutoFix = @()
 
     # dbatools 2.x encrypts connections by default. Set $true if your
     # instances use self-signed / untrusted certificates.
@@ -36,26 +31,36 @@
         Databases = @()
     }
 
-    # Folder of config rule files (*.psd1). Empty = .\Rules next to the script.
-    # Add checks there - see Rules\00-Template.psd1. No script changes needed.
-    RulesPath = ''
+    # Rule locations, loaded in order. A rule with the same Name in a later
+    # location overrides the earlier one (only the keys you list change).
+    # Typical setup: team baseline on a share, then this server's tweaks.
+    RulesPath = @(
+        'Rules'                              # relative to the script folder
+        # '\\fileshare\DBA\JrDba\Rules'       # shared team baseline
+        # 'Rules.Local'                       # local overrides
+    )
 
     # Settings ignored when comparing AG replicas to their primary.
-    # Add anything you intentionally run differently per replica.
     ConfigParityIgnore = @(
         'show advanced options'
         'user connections'
     )
 
-    # Output folder - each run gets a timestamped subfolder with
-    # findings.csv, findings.json, report.html and a transcript.
+    # Each run writes report.html, findings.csv, findings.json and a
+    # transcript to a timestamped folder here.
     OutputPath = 'D:\DBA\JrDba\Runs'
 
-    # Email (leave SmtpServer empty to skip).
     Mail = @{
-        SmtpServer = ''          # e.g. 'smtp.yourdomain.local'
-        From       = 'jrdba@yourdomain.com'
-        To         = @('you@yourdomain.com')
-        SubjectTag = 'PROD'
+        Method        = 'DbMail'            # DbMail | Smtp | None
+        DbMailServer  = ''                  # instance that sends it; empty = the CMS server
+        DbMailProfile = ''                  # empty = that instance's default public profile
+        To            = @('you@yourdomain.com')
+        SubjectTag    = 'PROD'
+        SendWhen      = 'Always'            # Always | Findings (skip the email on a clean run)
+        AttachCsv     = $false              # $true needs OutputPath readable by the mail server's SQL service
+
+        # Only used when Method = 'Smtp'
+        SmtpServer    = ''
+        From          = 'jrdba@yourdomain.com'
     }
 }

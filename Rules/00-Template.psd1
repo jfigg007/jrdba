@@ -28,6 +28,9 @@
 #    When             Only run if this is true, e.g. '$Facts.MajorVersion -ge 16'.
 #    Instances        Wildcards the rule applies to (default '*').
 #    ExcludeInstances Wildcards to skip.
+#    Groups           CMS group wildcards the rule applies to, e.g. 'Prod*'.
+#    ExcludeGroups    CMS group wildcards to skip.
+#    Category         Report grouping (default: the file name).
 #    Expected         Friendly text for the report on Expression rules.
 #    Enabled          $false to turn a rule off without deleting it.
 #
@@ -44,6 +47,17 @@
 #      $Facts.IsHadrEnabled      $true if AlwaysOn is enabled
 #      $Facts.AgRole             'Primary', 'Secondary', 'Mixed' or '' (not in an AG)
 #      $Facts.Instance           instance name
+#      $Facts.CmsGroup           CMS group path, e.g. 'Prod\AG'
+#
+#  OVERRIDES
+#    A rule with the same Name in a later RulesPath location only needs the
+#    keys it changes:
+#      @{ Name = 'Cost threshold for parallelism'; Min = 40 }
+#      @{ Name = 'Remote DAC enabled'; Enabled = $false }
+#      @{ Name = 'xp_cmdshell disabled'; ExcludeGroups = @('Legacy*') }
+#
+#  CHECK YOUR WORK
+#    .\Invoke-JrDba.ps1 -ValidateRules   (no server connections)
 #
 #  EXAMPLES
 #    @{ Name = 'xp_cmdshell off'; Source = 'Configuration'; Setting = 'xp_cmdshell'
