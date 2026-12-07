@@ -312,9 +312,16 @@ foreach ($inst in $targets) {
     }
     foreach ($ag in $found) {
         if ($AvailabilityGroup -and -not (Test-Like $ag.AvailabilityGroup $AvailabilityGroup)) { continue }
+        if (-not $ag.PrimaryReplica) {
+            Add-Finding -Check 'Discovery' -AG $ag.AvailabilityGroup -Instance $inst -Status Error -Detail 'AG has no primary replica right now (resolving/offline) - skipped.'
+            continue
+        }
         $key = "$($ag.AvailabilityGroup)|$($ag.PrimaryReplica)"
         if ($ags.ContainsKey($key)) { continue }
-        $secondaries = @($ag.AvailabilityReplicas | Where-Object { $_.Role -eq 'Secondary' } | ForEach-Object { $_.Name })
+        # Seen from a secondary, SQL Server only knows the local replica's role;
+        # the others show as Unknown. Every replica that isn't the primary is a
+        # secondary, whichever instance the AG was discovered from.
+        $secondaries = @($ag.AvailabilityReplicas | ForEach-Object { [string]$_.Name } | Where-Object { $_ -and $_ -ne $ag.PrimaryReplica })
         $ags[$key] = [pscustomobject]@{ Name = $ag.AvailabilityGroup; Primary = $ag.PrimaryReplica; Secondaries = $secondaries }
         foreach ($r in @($ag.PrimaryReplica) + $secondaries) {
             if ($grp -and -not $cmsGroupOf.ContainsKey($r)) { $cmsGroupOf[$r] = $grp }
